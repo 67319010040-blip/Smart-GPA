@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart GPA - ระบบบันทึกคะแนน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; overflow-x: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); }
+        .gradient-bg {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            min-height: 100vh;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .tab-active { border-bottom: 3px solid #6366f1; color: #6366f1; }
+    </style>
+</head>
+<body class="gradient-bg p-4 md:p-8">
+
+<div id="app" class="max-w-6xl mx-auto">
+    <header class="glass rounded-3xl p-6 mb-8 shadow-2xl flex justify-between items-center fade-in">
+        <div>
+            <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">
+                <i class="fas fa-graduation-cap mr-2"></i>Smart GPA 
+            </h1>
+            <p class="text-gray-500 text-sm">ระบบจัดการคะแนนและเกรดแยกรายวิชาแผนก/ชั้นเรียน</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="viewTab('main')" class="p-3 rounded-xl hover:bg-white transition shadow-sm"><i class="fas fa-home text-indigo-500"></i></button>
+            <button onclick="viewTab('trash')" class="p-3 rounded-xl hover:bg-white transition shadow-sm relative">
+                <i class="fas fa-trash-alt text-red-500"></i>
+                <span id="trash-count" class="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">0</span>
+            </button>
+        </div>
+    </header>
+
+    <main id="content-area" class="fade-in">
+        <div id="main-view">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="glass rounded-2xl p-6 shadow-lg">
+                    <h3 class="font-bold text-gray-700 mb-4"><i class="fas fa-plus-circle mr-2"></i>เพิ่มรายวิชาใหม่</h3>
+                    <input type="text" id="subj-name" placeholder="ชื่อวิชา (เช่น ภาษาอังกฤษ)" class="w-full p-3 mb-3 rounded-xl border-none ring-1 ring-gray-200 focus:ring-2 focus:ring-indigo-400 outline-none">
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <input type="text" id="subj-dept" placeholder="แผนก" class="p-3 rounded-xl ring-1 ring-gray-200 outline-none">
+                        <input type="text" id="subj-class" placeholder="ชั้นเรียน" class="p-3 rounded-xl ring-1 ring-gray-200 outline-none">
+                    </div>
+                    <button onclick="addSubject()" class="w-full bg-indigo-600 text-white p-3 rounded-xl font-medium hover:bg-indigo-700 transition">สร้างรายวิชา</button>
+                </div>
+                
+                <div class="md:col-span-2 flex flex-col">
+                    <div id="subject-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        </div>
+                    <div id="empty-subjects" class="glass rounded-2xl p-10 text-center text-gray-400 hidden">
+                        <i class="fas fa-folder-open text-5xl mb-4"></i>
+                        <p>ยังไม่มีข้อมูลวิชาที่กรอก</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="detail-view" class="hidden">
+            <button onclick="viewTab('main')" class="mb-4 text-white flex items-center hover:underline">
+                <i class="fas fa-arrow-left mr-2"></i> กลับหน้าหลัก
+            </button>
+            <div class="glass rounded-3xl p-8 shadow-2xl mb-6">
+                <div class="flex justify-between items-start mb-6">
+                    <div>
+                        <h2 id="active-subj-title" class="text-4xl font-bold text-indigo-800">ชื่อวิชา</h2>
+                        <p id="active-subj-info" class="text-gray-500"></p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="openConfigModal()" class="bg-purple-100 text-purple-600 px-4 py-2 rounded-xl hover:bg-purple-200 transition">
+                            <i class="fas fa-cog mr-2"></i>ตั้งค่าคะแนนงาน
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="border-b border-gray-200 text-gray-400">
+                                <th class="py-4 px-2">รหัสนักศึกษา</th>
+                                <th class="py-4 px-2">ชื่อ-นามสกุล</th>
+                                <th id="dynamic-headers" class="py-4 px-2 flex gap-4"></th>
+                                <th class="py-4 px-2">คะแนนรวม</th>
+                                <th class="py-4 px-2">เกรด</th>
+                                <th class="py-4 px-2">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="student-list"></tbody>
+                    </table>
+                </div>
+                
+                <button onclick="addStudent()" class="mt-6 flex items-center text-indigo-600 font-medium hover:text-indigo-800">
+                    <i class="fas fa-user-plus mr-2"></i>เพิ่มนักศึกษา
+                </button>
+            </div>
+        </div>
+
+        <div id="trash-view" class="hidden">
+            <h2 class="text-3xl font-bold text-white mb-6"><i class="fas fa-trash-alt mr-2"></i>ประวัติการลบ (กู้คืนข้อมูล)</h2>
+            <div id="trash-list" class="grid grid-cols-1 gap-4"></div>
+        </div>
+    </main>
+</div>
+
+<div id="modal-config" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl">
+        <h3 class="text-2xl font-bold mb-4">กำหนดหัวข้องานและคะแนน</h3>
+        <div id="task-configs" class="space-y-3 mb-6"></div>
+        <button onclick="addTaskField()" class="text-indigo-600 mb-6 block">+ เพิ่มหัวข้องาน</button>
+        <div class="flex gap-3">
+            <button onclick="saveTaskConfig()" class="flex-1 bg-indigo-600 text-white p-3 rounded-xl font-bold">บันทึก</button>
+            <button onclick="closeModal()" class="flex-1 bg-gray-100 p-3 rounded-xl text-gray-600">ยกเลิก</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data Structure
+    let state = {
+        subjects: [],
+        trash: [],
+        activeSubjectId: null
+    };
+
+    // Load from LocalStorage
+    if(localStorage.getItem('smartGradeDB')) {
+        state = JSON.parse(localStorage.getItem('smartGradeDB'));
+    }
+
+    function save() {
+        localStorage.setItem('smartGradeDB', JSON.stringify(state));
+        render();
+    }
+
+    function addSubject() {
+        const name = document.getElementById('subj-name').value;
+        const dept = document.getElementById('subj-dept').value;
+        const className = document.getElementById('subj-class').value;
+        
+        if(!name) return alert('กรุณากรอกชื่อวิชา');
+
+        const newSubj = {
+            id: Date.now(),
+            name, dept, className,
+            tasks: [{id: 1, name: 'จิตพิสัย', max: 10}, {id: 2, name: 'สอบกลางภาค', max: 40}, {id: 3, name: 'สอบปลายภาค', max: 50}],
+            students: []
+        };
+        
+        state.subjects.push(newSubj);
+        document.getElementById('subj-name').value = '';
+        save();
+    }
+
+    function deleteSubject(id) {
+        const index = state.subjects.findIndex(s => s.id === id);
+        const item = state.subjects.splice(index, 1)[0];
+        state.trash.push({ type: 'subject', data: item, deletedAt: new Date().toLocaleString() });
+        save();
+    }
+
+    function viewSubject(id) {
+        state.activeSubjectId = id;
+        viewTab('detail');
+    }
+
+    function addStudent() {
+        const subj = state.subjects.find(s => s.id === state.activeSubjectId);
+        const sid = prompt("รหัสนักศึกษา:");
+        const name = prompt("ชื่อ-นามสกุล:");
+        if(sid && name) {
+            subj.students.push({ id: Date.now(), sid, name, scores: {} });
+            save();
+        }
+    }
+
+    function deleteStudent(studentId) {
+        const subj = state.subjects.find(s => s.id === state.activeSubjectId);
+        const index = subj.students.findIndex(st => st.id === studentId);
+        const item = subj.students.splice(index, 1)[0];
+        state.trash.push({ type: 'student', data: item, subjId: subj.id, deletedAt: new Date().toLocaleString() });
+        save();
+    }
+
+    function calculateGrade(total) {
+        if (total >= 80) return "4.00";
+        if (total >= 75) return "3.50";
+        if (total >= 70) return "3.00";
+        if (total >= 65) return "2.50";
+        if (total >= 60) return "2.00";
+        if (total >= 55) return "1.50";
+        if (total >= 50) return "1.00";
+        return "0.00";
+    }
+
+    // Modal & Task Config
+    function openConfigModal() {
+        const subj = state.subjects.find(s => s.id === state.activeSubjectId);
+        const container = document.getElementById('task-configs');
+        container.innerHTML = '';
+        subj.tasks.forEach((t, idx) => {
+            container.innerHTML += `
+                <div class="flex gap-2 items-center bg-gray-50 p-3 rounded-xl">
+                    <input type="text" value="${t.name}" class="task-name-in p-2 rounded border w-full" placeholder="ชื่องาน">
+                    <input type="number" value="${t.max}" class="task-max-in p-2 rounded border w-24" placeholder="คะแนนเต็ม">
+                    <button onclick="this.parentElement.remove()" class="text-red-400"><i class="fas fa-times"></i></button>
+                </div>
+            `;
+        });
+        document.getElementById('modal-config').classList.remove('hidden');
+    }
+
+    function addTaskField() {
+        document.getElementById('task-configs').innerHTML += `
+            <div class="flex gap-2 items-center bg-gray-50 p-3 rounded-xl">
+                <input type="text" value="" class="task-name-in p-2 rounded border w-full" placeholder="ชื่องานใหม่">
+                <input type="number" value="10" class="task-max-in p-2 rounded border w-24" placeholder="เต็ม">
+                <button onclick="this.parentElement.remove()" class="text-red-400"><i class="fas fa-times"></i></button>
+            </div>
+        `;
+    }
+
+    function saveTaskConfig() {
+        const subj = state.subjects.find(s => s.id === state.activeSubjectId);
+        const names = document.querySelectorAll('.task-name-in');
+        const maxs = document.querySelectorAll('.task-max-in');
+        
+        subj.tasks = Array.from(names).map((n, i) => ({
+            id: i,
+            name: n.value,
+            max: parseInt(maxs[i].value) || 0
+        }));
+        
+        closeModal();
+        save();
+    }
+
+    function closeModal() { document.getElementById('modal-config').classList.add('hidden'); }
+
+    // Recycle Bin Actions
+    function restore(index) {
+        const item = state.trash.splice(index, 1)[0];
+        if(item.type === 'subject') state.subjects.push(item.data);
+        if(item.type === 'student') {
+            const targetSubj = state.subjects.find(s => s.id === item.subjId);
+            if(targetSubj) targetSubj.students.push(item.data);
+            else alert('ไม่สามารถกู้คืนได้เนื่องจากรายวิชาถูกลบถาวรไปแล้ว');
+        }
+        save();
+    }
+
+    function permanentDelete(index) {
+        state.trash.splice(index, 1);
+        save();
+    }
+
+    // UI Navigation
+    function viewTab(tab) {
+        document.getElementById('main-view').classList.toggle('hidden', tab !== 'main');
+        document.getElementById('detail-view').classList.toggle('hidden', tab !== 'detail');
+        document.getElementById('trash-view').classList.toggle('hidden', tab !== 'trash');
+        render();
+    }
+
+    // Main Render Function
+    function render() {
+        // Update Trash Count
+        document.getElementById('trash-count').innerText = state.trash.length;
+
+        // Render Subjects
+        const subjList = document.getElementById('subject-list');
+        const emptyMsg = document.getElementById('empty-subjects');
+        subjList.innerHTML = '';
+        
+        if(state.subjects.length === 0) emptyMsg.classList.remove('hidden');
+        else {
+            emptyMsg.classList.add('hidden');
+            state.subjects.forEach(s => {
+                subjList.innerHTML += `
+                    <div class="glass p-5 rounded-2xl shadow-md hover:shadow-xl transition group">
+                        <div class="flex justify-between items-start">
+                            <div onclick="viewSubject(${s.id})" class="cursor-pointer">
+                                <span class="text-xs font-bold text-indigo-500 uppercase tracking-wider">${s.dept || 'ทั่วไป'}</span>
+                                <h4 class="text-xl font-bold text-gray-800">${s.name}</h4>
+                                <p class="text-sm text-gray-400">${s.className || 'ไม่ระบุชั้นเรียน'} • นักเรียน ${s.students.length} คน</p>
+                            </div>
+                            <button onclick="deleteSubject(${s.id})" class="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Render Detail View
+        if(state.activeSubjectId) {
+            const subj = state.subjects.find(s => s.id === state.activeSubjectId);
+            if(subj) {
+                document.getElementById('active-subj-title').innerText = subj.name;
+                document.getElementById('active-subj-info').innerText = `${subj.dept} | ${subj.className}`;
+                
+                // Headers
+                const headers = document.getElementById('dynamic-headers');
+                headers.innerHTML = subj.tasks.map(t => `<div class="w-20 text-center text-xs"><b>${t.name}</b><br>(${t.max})</div>`).join('');
+
+                // Student List
+                const list = document.getElementById('student-list');
+                list.innerHTML = subj.students.length === 0 ? '<tr><td colspan="10" class="py-10 text-center text-gray-400">ยังไม่มีข้อมูลนักศึกษา</td></tr>' : '';
+                
+                subj.students.forEach(st => {
+                    let total = 0;
+                    const scoreInputs = subj.tasks.map(t => {
+                        const val = st.scores[t.id] || 0;
+                        total += parseFloat(val);
+                        return `<input type="number" value="${val}" onchange="updateScore(${st.id}, ${t.id}, this.value)" 
+                                class="w-20 p-2 text-center rounded-lg bg-white/50 border border-gray-100 focus:bg-white outline-none">`;
+                    }).join('');
+
+                    list.innerHTML += `
+                        <tr class="border-b border-gray-50 hover:bg-white/30 transition">
+                            <td class="py-4 font-mono text-sm">${st.sid}</td>
+                            <td class="py-4 font-medium">${st.name}</td>
+                            <td class="py-4"><div class="flex gap-4">${scoreInputs}</div></td>
+                            <td class="py-4 font-bold text-indigo-600">${total.toFixed(0)}</td>
+                            <td class="py-4"><span class="px-3 py-1 bg-indigo-500 text-white rounded-full text-xs">${calculateGrade(total)}</span></td>
+                            <td class="py-4 text-center">
+                                <button onclick="deleteStudent(${st.id})" class="text-red-300 hover:text-red-500"><i class="fas fa-user-minus"></i></button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        // Render Trash
+        const trashList = document.getElementById('trash-list');
+        trashList.innerHTML = state.trash.length === 0 ? '<div class="glass p-10 text-center text-white/70">ถังขยะว่างเปล่า</div>' : '';
+        state.trash.forEach((item, idx) => {
+            const name = item.type === 'subject' ? item.data.name : `${item.data.name} (นักศึกษา)`;
+            trashList.innerHTML += `
+                <div class="glass p-4 rounded-2xl flex justify-between items-center text-gray-700">
+                    <div>
+                        <span class="text-xs font-bold text-red-500">${item.type.toUpperCase()}</span>
+                        <h4 class="font-bold">${name}</h4>
+                        <p class="text-xs text-gray-500">ลบเมื่อ: ${item.deletedAt}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="restore(${idx})" class="bg-green-500 text-white px-4 py-2 rounded-xl text-sm"><i class="fas fa-undo mr-1"></i> กู้คืน</button>
+                        <button onclick="permanentDelete(${idx})" class="bg-red-100 text-red-600 px-4 py-2 rounded-xl text-sm"><i class="fas fa-times mr-1"></i> ลบถาวร</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function updateScore(studentId, taskId, value) {
+        const subj = state.subjects.find(s => s.id === state.activeSubjectId);
+        const student = subj.students.find(st => st.id === studentId);
+        student.scores[taskId] = value;
+        save();
+    }
+
+    // Initial Render
+    render();
+</script>
+
+</body>
+</html>
